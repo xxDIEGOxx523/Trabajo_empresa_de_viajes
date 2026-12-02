@@ -1,0 +1,102 @@
+@startuml
+ title Viajes Aventura - Modelo físico de base de datos (Sprint 3)
+ hide circle
+ left to right direction
+ entity "CUSTOMERS" as customers {
+  * id : INTEGER <<PK>>
+  --
+  full_name : VARCHAR(150)
+  email : VARCHAR(190) <<UNIQUE>>
+  phone : VARCHAR(30)
+  password_hash : VARCHAR(255)
+  role : VARCHAR(20)
+  created_at : DATETIME
+  is_active : BOOLEAN
+ }
+ entity "DESTINATIONS" as destinations {
+  * id : INTEGER <<PK>>
+  --
+  name : VARCHAR(150)
+  country : VARCHAR(100)
+  city : VARCHAR(100)
+  description : TEXT
+  base_cost : DECIMAL(12,2)
+  is_active : BOOLEAN
+  created_at : DATETIME
+ }
+ entity "PACKAGES" as packages {
+  * id : INTEGER <<PK>>
+  --
+  name : VARCHAR(150)
+  description : TEXT
+  start_date : DATE
+  end_date : DATE
+  total_cost : DECIMAL(12,2)
+  max_capacity : INTEGER
+  status : VARCHAR(30)
+ }
+ entity "PACKAGE_DESTINATIONS" as package_destinations {
+  * package_id : INTEGER <<PK, FK>>
+  * destination_id : INTEGER <<PK, FK>>
+  --
+  display_order : INTEGER
+ }
+ entity "DEPARTURES" as departures {
+  * id : INTEGER <<PK>>
+  --
+  package_id : INTEGER <<FK>>
+  departure_date : DATE
+  return_date : DATE
+  capacity : INTEGER
+  reserved_count : INTEGER
+  status : VARCHAR(20)
+ }
+ entity "RESERVATIONS" as reservations {
+  * id : INTEGER <<PK>>
+  --
+  customer_id : INTEGER <<FK>>
+  package_id : INTEGER <<FK>>
+  departure_id : INTEGER <<FK>>
+  reservation_date : DATETIME
+  number_of_people : INTEGER
+  total_price : DECIMAL(12,2)
+  status : VARCHAR(30)
+ }
+ entity "RESERVATION_PASSENGERS" as passengers {
+  * id : INTEGER <<PK>>
+  --
+  reservation_id : INTEGER <<FK>>
+  full_name : VARCHAR(150)
+  age : INTEGER
+ }
+ entity "TRIP_STAGES" as stages {
+  * id : INTEGER <<PK>>
+  --
+  departure_id : INTEGER <<FK>>
+  stage_name : VARCHAR(150)
+  description : TEXT
+  status : VARCHAR(20)
+  updated_at : DATETIME
+  updated_by : INTEGER <<FK>>
+ }
+ entity "TRIP_STAGE_HISTORY" as stage_history {
+  * id : INTEGER <<PK>>
+  --
+  trip_stage_id : INTEGER <<FK>>
+  status : VARCHAR(20)
+  description : TEXT
+  changed_at : DATETIME
+  changed_by : INTEGER <<FK>>
+ }
+ customers ||--o{ reservations : creates
+ packages ||--o{ reservations : sold_as
+ departures ||--o{ reservations : booked_for
+ packages ||--o{ departures : schedules
+ packages ||--o{ package_destinations
+ destinations ||--o{ package_destinations
+ reservations ||--|{ passengers : identifies
+ departures ||--o{ stages : tracks
+ stages ||--o{ stage_history : audit
+ customers ||--o{ stages : updates
+ customers ||--o{ stage_history : responsible
+@enduml

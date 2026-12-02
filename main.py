@@ -1,37 +1,38 @@
-import sys
-from src.persistence.dao_factory import DAOFactory
-from src.persistence.database import DatabaseConnection
-from src.services.destination_service import DestinationService
-from src.ui.console_ui import ConsoleUI
+"""Punto de entrada principal del sistema Viajes Aventura."""
+from semilla import cargar_semilla, imprimir_resumen
+from src.persistencia.conexion import obtener_motor
+from src.persistencia.dao_factory import DAOFactory
+from src.servicios.gestion_autenticacion import GestionAutenticacion
+from src.servicios.gestion_destinos import GestionDestinos
+from src.servicios.gestion_paquetes import GestionPaquetes
+from src.servicios.gestion_reservas import GestionReservas
+from src.ux.interfaz import TerminalInterface
 
 
-def main() -> None:
-    db = DatabaseConnection()
+def main():
     try:
-        db.initialize_schema()
+        print(f"Preparando base de datos ({obtener_motor().upper()})...")
+        resumen = cargar_semilla()
+        imprimir_resumen(resumen)
+        factory = DAOFactory()
+        app = TerminalInterface(
+            GestionAutenticacion(factory.get_customer_dao()),
+            GestionDestinos(factory.get_destination_dao()),
+            GestionPaquetes(
+                factory.get_package_dao(), factory.get_destination_dao(),
+                factory.get_package_destination_dao(), factory.get_departure_dao(),
+            ),
+            GestionReservas(
+                factory.get_reservation_dao(), factory.get_departure_dao(),
+                factory.get_passenger_dao(), factory.get_trip_stage_dao(),
+            ),
+            factory.get_departure_dao(), factory.get_trip_stage_dao(),
+        )
+        app.iniciar()
     except Exception as error:
-        print(f"\n[Error de conexión con motor '{db.engine.upper()}']: {error}")
-        if db.engine == "mysql":
-            print(
-                "Verifica que WampServer/MySQL esté activo, que la base de datos exista\n"
-                "y que las credenciales en tu archivo .env sean correctas."
-            )
-        sys.exit(1)
-
-    factory = DAOFactory(db)
-    destination_service = DestinationService(factory.get_destination_dao())
-
-    db_info = (
-        db.sqlite_path
-        if db.engine == "sqlite"
-        else f"{db.mysql_charset} / {db.mysql_collation}"
-    )
-    app = ConsoleUI(
-        destination_service=destination_service,
-        db_engine=db.engine,
-        db_info=db_info,
-    )
-    app.run()
+        print("No fue posible iniciar Viajes Aventura.")
+        print("Revise .env, DB_BACKEND, el servicio de base de datos y requirements.txt.")
+        print(f"Detalle técnico: {error}")
 
 
 if __name__ == "__main__":

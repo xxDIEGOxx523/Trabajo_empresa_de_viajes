@@ -1,19 +1,48 @@
-# Requerimientos del Sistema — Viajes Aventura
+# Requerimientos de Viajes Aventura
 
-## Requerimientos Funcionales (RF)
-| ID | Prioridad | Descripción | Criterio de Aceptación |
-| :--- | :--- | :--- | :--- |
-| **RF-01** | Alta | Registrar, consultar, modificar y retirar destinos turísticos. | El destino queda persistido en BD; al retirarlo (`is_active = 0`) no aparece en nuevas ofertas pero conserva su historial. |
-| **RF-02** | Alta | Crear paquetes turísticos combinando al menos dos destinos en un orden definido. | El sistema rechaza paquetes con menos de 2 destinos activos y guarda el orden en `itinerary_stops`. |
-| **RF-03** | Alta | Programar salidas de un paquete con fechas, precio y cupos independientes. | Dos salidas del mismo paquete en fechas distintas mantienen precios y cupos separados en `package_departures`. |
-| **RF-04** | Alta | Registrar clientes e iniciar sesión con credenciales seguras. | El cliente accede a su perfil y solo visualiza/gestiona sus propias reservas. |
-| **RF-05** | Alta | Reservar paquetes para uno o más pasajeros validando cupos disponibles. | Si `cupos_disponibles >= pasajeros`, confirma la reserva, congela `contracted_unit_price` y descuenta cupos. |
-| **RF-06** | Media | Registrar avance por etapas del viaje y consultar pasajeros por paquete/período/estado. | El administrador actualiza `passenger_stage_progress` con fecha y responsable; las consultas reflejan el estado actualizado. |
+## 1. Requerimientos funcionales del Sprint 3
 
-## Requerimientos No Funcionales (RNF)
-| ID | Prioridad | Categoría | Descripción | Criterio de Aceptación |
-| :--- | :--- | :--- | :--- | :--- |
-| **RNF-01** | Alta | Seguridad | Almacenar contraseñas de usuarios como hashes criptográficos. | La columna `password_hash` nunca contiene texto plano. |
-| **RNF-02** | Alta | Arquitectura | Separar presentación, servicios/negocio, dominio y persistencia. | Las consultas SQL residen exclusivamente en `src/persistence/` y las reglas de negocio en `src/services/` y `src/domain/`. |
-| **RNF-03** | Alta | Portabilidad | Soportar ejecución con SQLite y MySQL (incluyendo WampServer MySQL 5.7+/MariaDB). | Al cambiar `DB_ENGINE` en `.env`, el flujo funciona sin modificar el código fuente. |
-| **RNF-04** | Media | Mantenibilidad | Código fuente y SQL en inglés; mensajes e interfaz al usuario en español. | Todas las clases, métodos, variables y tablas están en inglés; menús y errores mostrados en español. |
+| ID | Requerimiento | Prioridad | Criterio de aceptación |
+|---|---|---|---|
+| RF-01 | Gestionar destinos. | Alta | El administrador registra, modifica, consulta y desactiva destinos. |
+| RF-02 | Preparar paquetes turísticos. | Alta | El administrador crea paquetes y asocia uno o más destinos en un orden. |
+| RF-03 | Programar salidas. | Alta | Cada salida tiene fechas, capacidad y estado propios. |
+| RF-04 | Consultar oferta. | Alta | El cliente ve las salidas disponibles y sus cupos restantes. |
+| RF-05 | Registrar clientes. | Alta | Una persona crea una cuenta con correo único y contraseña protegida. |
+| RF-06 | Autenticar usuarios. | Alta | El acceso diferencia los roles administrador y cliente. |
+| RF-07 | Controlar permisos. | Alta | Los servicios validan sesión y rol antes de permitir acciones protegidas. |
+| RF-08 | Reservar pasajeros. | Alta | El cliente registra una reserva asociada a una salida concreta y sus pasajeros. |
+| RF-09 | Validar disponibilidad. | Alta | La reserva se rechaza cuando los cupos son insuficientes; la operación confirma reserva y descuento de cupos en una transacción. |
+| RF-10 | Consultar historial propio. | Alta | El cliente solo consulta sus reservas, pasajeros y avance de sus viajes. |
+| RF-11 | Gestionar avance del viaje. | Alta | El administrador registra etapas `pending`, `in_progress` o `completed`. |
+| RF-12 | Auditar cambios de etapas. | Alta | Cada actualización conserva estado, observación, fecha y responsable. |
+| RF-13 | Consultar pasajeros y reservas. | Alta | El administrador filtra reservas por paquete, período y estado, y revisa pasajeros. |
+| RF-14 | Persistir información. | Alta | Reservas, pasajeros, cupos y etapas siguen disponibles después del reinicio. |
+
+## 2. Requerimientos no funcionales
+
+| ID | Requerimiento | Criterio de aceptación |
+|---|---|---|
+| RNF-01 | Seguridad de contraseñas. | Se utiliza PBKDF2-HMAC-SHA256 con sal aleatoria; nunca se guarda texto plano. |
+| RNF-02 | Validación de entradas. | Fechas, costos, capacidad, cantidad y estados se validan antes de guardar. |
+| RNF-03 | Manejo de errores. | Los mensajes son comprensibles y la interfaz vuelve al menú después de una entrada inválida. |
+| RNF-04 | Integridad y concurrencia. | La reserva valida y actualiza cupos dentro de una transacción; MySQL bloquea la salida seleccionada. |
+| RNF-05 | Arquitectura por capas. | Dominio, persistencia, servicios y UX mantienen responsabilidades separadas. |
+| RNF-06 | Portabilidad. | SQLite y MySQL comparten DAO y servicios; solo cambia la conexión y el esquema. |
+| RNF-07 | Persistencia histórica. | Las reservas y los cambios de avance se conservan en tablas relacionales. |
+| RNF-08 | Convenciones. | Código y SQL en inglés; mensajes de interfaz en español. |
+
+## 3. Reglas de negocio implementadas
+
+- Solo un usuario autenticado con rol `admin` puede gestionar destinos, paquetes, reservas de todos los clientes y etapas del viaje.
+- Solo un usuario con rol `customer` puede crear reservas y consultar su propio historial.
+- La salida programada contiene capacidad y cantidad de cupos reservados.
+- El número de pasajeros debe ser mayor que cero y no puede superar los cupos restantes.
+- El administrador puede consultar todas las salidas para registrar seguimiento, aunque una salida ya no admita nuevas reservas.
+- El importe de una reserva es el costo por pasajero del paquete multiplicado por el número de pasajeros.
+- Las etapas del viaje pertenecen a una salida programada; los cambios se conservan en `TRIP_STAGE_HISTORY`.
+- Los destinos se desactivan lógicamente para no romper paquetes ni información histórica.
+
+## 4. Regla pendiente de definición del equipo
+
+El administrador ingresa el precio por pasajero del paquete. La fórmula que calcule automáticamente ese precio usando costos de destinos, transporte, alojamiento, margen u otros cargos no se puede definir sin un acuerdo de negocio. El equipo debe documentar su fórmula, si se exige automatización en la evaluación.

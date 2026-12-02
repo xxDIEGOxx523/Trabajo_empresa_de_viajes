@@ -1,0 +1,74 @@
+@startuml
+skinparam classAttributeIconSize 0
+class Customer {
+  +id: int
+  +full_name: str
+  +email: str
+  +phone: str
+  +role: str
+}
+class Destination {
+  +id: int
+  +name: str
+  +country: str
+  +city: str
+  +base_cost: float
+}
+class Package {
+  +id: int
+  +name: str
+  +start_date: date
+  +end_date: date
+  +total_cost: float
+  +max_capacity: int
+}
+class Departure {
+  +id: int
+  +departure_date: date
+  +return_date: date
+  +capacity: int
+  +reserved_count: int
+  +status: str
+}
+class Reservation {
+  +id: int
+  +number_of_people: int
+  +total_price: float
+  +status: str
+}
+class ReservationPassenger {
+  +id: int
+  +full_name: str
+  +age: int
+}
+class TripStage {
+  +id: int
+  +stage_name: str
+  +status: str
+  +updated_at: datetime
+}
+class TripStageHistory {
+  +id: int
+  +status: str
+  +changed_at: datetime
+  +changed_by: int
+}
+class GestionAutenticacion
+class GestionDestinos
+class GestionPaquetes
+class GestionReservas
+class DAOFactory
+Customer "1" -- "0..*" Reservation
+Package "1" -- "0..*" Departure
+Package "*" -- "*" Destination : PACKAGE_DESTINATIONS
+Departure "1" -- "0..*" Reservation
+Reservation "1" -- "1..*" ReservationPassenger
+Departure "1" -- "0..*" TripStage
+TripStage "1" -- "1..*" TripStageHistory
+Customer "1" -- "0..*" TripStage : last updater
+Customer "1" -- "0..*" TripStageHistory : responsible
+GestionAutenticacion ..> DAOFactory
+GestionDestinos ..> DAOFactory
+GestionPaquetes ..> DAOFactory
+GestionReservas ..> DAOFactory
+@enduml

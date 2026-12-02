@@ -1,0 +1,32 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+actor "Administrador" as Admin
+actor "Cliente" as Client
+rectangle "Sistema Viajes Aventura" {
+  usecase "Iniciar sesión" as UCLogin
+  usecase "Registrar cuenta" as UCRegister
+  usecase "Gestionar destinos" as UCDestinations
+  usecase "Crear paquete y salida" as UCPackage
+  usecase "Consultar reservas y pasajeros" as UCReport
+  usecase "Registrar / actualizar etapa" as UCStage
+  usecase "Consultar oferta y cupos" as UCOffer
+  usecase "Reservar pasajeros" as UCBook
+  usecase "Validar cupos" as UCCapacity
+  usecase "Consultar historial propio" as UCHistory
+  usecase "Consultar avance del viaje" as UCProgress
+}
+Admin --> UCLogin
+Admin --> UCDestinations
+Admin --> UCPackage
+Admin --> UCReport
+Admin --> UCStage
+Client --> UCRegister
+Client --> UCLogin
+Client --> UCOffer
+Client --> UCBook
+Client --> UCHistory
+Client --> UCProgress
+UCBook ..> UCCapacity : <<include>>
+UCHistory ..> UCProgress : <<include>>
+@enduml

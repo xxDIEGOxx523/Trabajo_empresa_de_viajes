@@ -1,25 +1,17 @@
-# Local environment variables (never commit credentials)
+# Variables de entorno
 .env
 
-# Python cache & artifacts
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
-.pytest_cache/
-.coverage
-
-# Virtual environments
 .venv/
 venv/
-env/
 
-# Local SQLite databases
-*.db
-*.sqlite
-*.sqlite3
+# Base de datos local
+data/*.db
+data/*.sqlite
+data/*.sqlite3
 
-# IDEs & OS
+# IDE
 .vscode/
 .idea/
-.DS_Store
-Thumbs.db
