@@ -1,4 +1,4 @@
-"""Fábrica central de los DAO de Viajes Aventura."""
+
 from .customer_dao import CustomerDAO
 from .destination_dao import DestinationDAO
 from .package_dao import PackageDAO

@@ -1,4 +1,4 @@
-"""Entidad de dominio para el historial de cambios de una etapa."""
+"""Domain entity for a stage change history record."""
 from dataclasses import dataclass
 from datetime import datetime
 

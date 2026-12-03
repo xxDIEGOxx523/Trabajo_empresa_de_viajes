@@ -1,14 +1,14 @@
-"""Carga idempotente de datos ficticios para el Sprint 3.
+"""Loads idempotent sample data for Sprint 3.
 
 Ejecutar desde la raíz: python semilla.py. Funciona con SQLite y MySQL.
 Cuentas: admin@viajesaventura.cl / Admin1234! y clientes / Demo1234!
 """
 from datetime import datetime
 
-from src.persistencia.conexion import abrir_conexion, obtener_motor
-from src.persistencia.crear_db import crear_base_y_tablas
+from src.persistencia.conexion import open_connection, get_database_backend
+from src.persistencia.crear_db import create_database_and_tables
 from src.persistencia.dao_factory import DAOFactory
-from src.servicios.seguridad import generar_hash
+from src.servicios.seguridad import hash_password
 
 DEMO_PASSWORD = "Demo1234!"
 ADMIN_EMAIL = "admin@viajesaventura.cl"
@@ -39,33 +39,33 @@ PASSENGER_NAMES = {
 }
 
 
-def cargar_semilla(factory=None):
-    crear_base_y_tablas()
+def load_seed(factory=None):
+    create_database_and_tables()
     factory = factory or DAOFactory()
-    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    cuentas = [
-        (customer_id, full_name, email, phone, generar_hash(DEMO_PASSWORD), ahora, 1, "customer")
+    accounts = [
+        (customer_id, full_name, email, phone, hash_password(DEMO_PASSWORD), now, 1, "customer")
         for customer_id, full_name, email, phone in CUSTOMERS
     ]
-    cuentas.append((99, "Administrador Viajes Aventura", ADMIN_EMAIL, "+56900000000",
-                    generar_hash(ADMIN_PASSWORD), ahora, 1, "admin"))
-    destinos = [(*fila, 1) for fila in DESTINATIONS]
-    salidas = [
+    accounts.append((99, "Administrador Viajes Aventura", ADMIN_EMAIL, "+56900000000",
+                    hash_password(ADMIN_PASSWORD), now, 1, "admin"))
+    destinations = [(*row_data, 1) for row_data in DESTINATIONS]
+    departures = [
         (package_id, package_id, start_date, end_date, capacity, 0, "available")
         for package_id, _name, _description, start_date, end_date, _cost, capacity, _status in PACKAGES
     ]
-    reservas = [
-        (reservation_id, customer_id, package_id, ahora, people, total_price, status, package_id)
+    reservations = [
+        (reservation_id, customer_id, package_id, now, people, total_price, status, package_id)
         for reservation_id, customer_id, package_id, people, total_price, status in RESERVATIONS
     ]
-    pasajeros = [
+    passengers = [
         (passenger_id, reservation_id, passenger_name, None)
         for passenger_id, (reservation_id, passenger_name) in enumerate(
             [(reservation_id, name) for reservation_id, names in PASSENGER_NAMES.items() for name in names], 1
         )
     ]
-    etapas = []
+    stages = []
     stage_history = []
     stage_id = 1
     templates = [
@@ -75,75 +75,75 @@ def cargar_semilla(factory=None):
     ]
     for departure_id in range(1, 11):
         for stage_name, description, status in templates:
-            etapas.append((stage_id, departure_id, stage_name, description, status, ahora, 99))
-            stage_history.append((stage_id, stage_id, status, description, ahora, 99))
+            stages.append((stage_id, departure_id, stage_name, description, status, now, 99))
+            stage_history.append((stage_id, stage_id, status, description, now, 99))
             stage_id += 1
 
     inserts = {
-        "CUSTOMERS": factory.get_customer_dao().insertar_lote(cuentas),
-        "DESTINATIONS": factory.get_destination_dao().insertar_lote(destinos),
-        "PACKAGES": factory.get_package_dao().insertar_lote(PACKAGES),
-        "PACKAGE_DESTINATIONS": factory.get_package_destination_dao().insertar_lote(PACKAGE_DESTINATIONS),
-        "DEPARTURES": factory.get_departure_dao().insertar_lote(salidas),
-        "RESERVATIONS": factory.get_reservation_dao().insertar_lote(reservas),
-        "RESERVATION_PASSENGERS": factory.get_passenger_dao().insertar_lote(pasajeros),
-        "TRIP_STAGES": factory.get_trip_stage_dao().insertar_lote(etapas),
-        "TRIP_STAGE_HISTORY": factory.get_trip_stage_dao().ejecutar_lote_historial(stage_history),
+        "CUSTOMERS": factory.get_customer_dao().insert_many(accounts),
+        "DESTINATIONS": factory.get_destination_dao().insert_many(destinations),
+        "PACKAGES": factory.get_package_dao().insert_many(PACKAGES),
+        "PACKAGE_DESTINATIONS": factory.get_package_destination_dao().insert_many(PACKAGE_DESTINATIONS),
+        "DEPARTURES": factory.get_departure_dao().insert_many(departures),
+        "RESERVATIONS": factory.get_reservation_dao().insert_many(reservations),
+        "RESERVATION_PASSENGERS": factory.get_passenger_dao().insert_many(passengers),
+        "TRIP_STAGES": factory.get_trip_stage_dao().insert_many(stages),
+        "TRIP_STAGE_HISTORY": factory.get_trip_stage_dao().insert_stage_history_batch(stage_history),
     }
 
-    # Vincula reservas de bases anteriores a sus salidas nuevas y recalcula cupos ya ocupados.
-    conexion = abrir_conexion()
+    # Links reservations from previous database versions to their new departures and recalculates occupied seats.
+    connection = open_connection()
     try:
         for departure_id in range(1, 11):
-            conexion.execute(
+            connection.execute(
                 "UPDATE RESERVATIONS SET departure_id=? WHERE package_id=? AND departure_id IS NULL",
                 (departure_id, departure_id),
             )
-            conexion.execute(
+            connection.execute(
                 "UPDATE DEPARTURES SET reserved_count=(SELECT COALESCE(SUM(number_of_people),0) "
                 "FROM RESERVATIONS WHERE departure_id=?) WHERE id=?",
                 (departure_id, departure_id),
             )
-        conexion.commit()
+        connection.commit()
     except Exception:
-        conexion.rollback()
+        connection.rollback()
         raise
     finally:
-        conexion.close()
+        connection.close()
 
-    tablas = ["CUSTOMERS", "DESTINATIONS", "PACKAGES", "PACKAGE_DESTINATIONS", "DEPARTURES",
+    tables = ["CUSTOMERS", "DESTINATIONS", "PACKAGES", "PACKAGE_DESTINATIONS", "DEPARTURES",
               "RESERVATIONS", "RESERVATION_PASSENGERS", "TRIP_STAGES", "TRIP_STAGE_HISTORY"]
     totalizer = {
-        tabla: getattr(factory, {
+        table: getattr(factory, {
             "CUSTOMERS": "get_customer_dao", "DESTINATIONS": "get_destination_dao",
             "PACKAGES": "get_package_dao", "PACKAGE_DESTINATIONS": "get_package_destination_dao",
             "DEPARTURES": "get_departure_dao", "RESERVATIONS": "get_reservation_dao",
             "RESERVATION_PASSENGERS": "get_passenger_dao", "TRIP_STAGES": "get_trip_stage_dao",
             "TRIP_STAGE_HISTORY": "get_trip_stage_dao",
-        }[tabla])().contar()
-        for tabla in tablas
+        }[table])().count()
+        for table in tables
     }
-    totalizer["TRIP_STAGE_HISTORY"] = factory.get_trip_stage_dao().contar_historial()
-    return {"insertados": inserts, "totales": totalizer}
+    totalizer["TRIP_STAGE_HISTORY"] = factory.get_trip_stage_dao().count_history()
+    return {"inserted": inserts, "totals": totalizer}
 
 
-def imprimir_resumen(resumen):
-    print(f"Semilla ejecutada correctamente en {obtener_motor().upper()}.")
-    print("Registros totales por tabla:")
-    for tabla, cantidad in resumen["totales"].items():
-        print(f"- {tabla}: {cantidad}")
-    print(f"Administrador: {ADMIN_EMAIL} / {ADMIN_PASSWORD}")
-    print(f"Clientes de demostración: {CUSTOMERS[0][2]} a {CUSTOMERS[-1][2]} / {DEMO_PASSWORD}")
-    print("Las contraseñas se almacenan como hash PBKDF2-SHA256. Úselas solo en pruebas locales.")
+def print_summary(summary):
+    print(f"Seed completed successfully on {get_database_backend().upper()}.")
+    print("Total records per table:")
+    for table, count in summary["totals"].items():
+        print(f"- {table}: {count}")
+    print(f"Administrator: {ADMIN_EMAIL} / {ADMIN_PASSWORD}")
+    print(f"Demo customers: {CUSTOMERS[0][2]} a {CUSTOMERS[-1][2]} / {DEMO_PASSWORD}")
+    print("Passwords are stored as PBKDF2-SHA256 hashes. Use them only for local testing.")
 
 
 def main():
     try:
-        resumen = cargar_semilla()
+        summary = load_seed()
     except Exception as error:
-        print(f"No se pudo cargar la semilla: {error}")
+        print(f"Seed could not be loaded: {error}")
         raise SystemExit(1) from error
-    imprimir_resumen(resumen)
+    print_summary(summary)
 
 
 if __name__ == "__main__":

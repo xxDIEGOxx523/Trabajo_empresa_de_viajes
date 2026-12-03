@@ -1,4 +1,4 @@
-"""Entidad de dominio Departure (salida programada)."""
+"""Departure domain entity (scheduled trip)."""
 from dataclasses import dataclass
 from datetime import date
 

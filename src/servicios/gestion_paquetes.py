@@ -1,22 +1,22 @@
-"""Creación de paquetes turísticos y salidas programadas."""
+
 from datetime import date
-from .seguridad import exigir_rol, exigir_autenticado
+from .seguridad import require_role, require_authenticated
 
 
-class GestionPaquetes:
+class PackageService:
     def __init__(self, package_dao, destination_dao, package_destination_dao, departure_dao):
         self.package_dao = package_dao
         self.destination_dao = destination_dao
         self.package_destination_dao = package_destination_dao
         self.departure_dao = departure_dao
 
-    def listar_oferta(self, usuario):
-        exigir_autenticado(usuario)
-        return self.departure_dao.listar_disponibles()
+    def get_offers(self, user):
+        require_authenticated(user)
+        return self.departure_dao.get_available()
 
-    def crear_paquete(self, usuario, name, description, destination_ids, departure_date,
+    def create_package(self, user, name, description, destination_ids, departure_date,
                       return_date, total_cost, capacity):
-        exigir_rol(usuario, "admin")
+        require_role(user, "admin")
         name = (name or "").strip()
         if len(name) < 3:
             raise ValueError("El nombre del paquete debe tener al menos 3 caracteres.")
@@ -31,7 +31,7 @@ class GestionPaquetes:
         if not ids:
             raise ValueError("Seleccione al menos un destino para el paquete.")
         for destination_id in ids:
-            if not self.destination_dao.buscar(destination_id):
+            if not self.destination_dao.find_by_id(destination_id):
                 raise ValueError(f"El destino {destination_id} no existe o está inactivo.")
         try:
             start = date.fromisoformat(str(departure_date))
@@ -48,6 +48,6 @@ class GestionPaquetes:
             raise ValueError("El costo por pasajero debe ser mayor que cero.")
         if capacity <= 0:
             raise ValueError("La capacidad debe ser mayor que cero.")
-        return self.package_dao.crear_completo(
+        return self.package_dao.create_complete(
             name, description, start.isoformat(), end.isoformat(), total_cost, capacity, ids
         )

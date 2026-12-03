@@ -1,65 +1,65 @@
-"""Creación del esquema y migraciones compatibles con SQLite/MySQL."""
+
 from pathlib import Path
 
 from .conexion import (
-    PROJECT_ROOT, abrir_conexion, abrir_conexion_servidor,
-    es_nombre_bd_valido, obtener_configuracion, obtener_motor,
+    PROJECT_ROOT, open_connection, open_server_connection,
+    is_valid_database_name, get_database_config, get_database_backend,
 )
 
 PERSISTENCE_DIR = Path(__file__).resolve().parent
 
 
 def _crear_base_mysql():
-    config = obtener_configuracion()
-    nombre = config["database"]
-    if not es_nombre_bd_valido(nombre):
+    config = get_database_config()
+    name = config["database"]
+    if not is_valid_database_name(name):
         raise ValueError("DB_NAME solo puede contener letras, números y guion bajo.")
-    conexion = abrir_conexion_servidor()
-    cursor = conexion.cursor()
+    connection = open_server_connection()
+    cursor = connection.cursor()
     try:
         cursor.execute(
-            f"CREATE DATABASE IF NOT EXISTS `{nombre}` "
+            f"CREATE DATABASE IF NOT EXISTS `{name}` "
             "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
         )
-        conexion.commit()
+        connection.commit()
     finally:
         cursor.close()
-        conexion.close()
+        connection.close()
 
 
-def _existe_tabla(conexion, tabla):
-    if obtener_motor() == "sqlite":
-        fila = conexion.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (tabla,)
+def _table_exists(connection, table):
+    if get_database_backend() == "sqlite":
+        row_data = connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table,)
         ).fetchone()
-        return fila is not None
-    cursor = conexion.execute("SHOW TABLES LIKE ?", (tabla,))
+        return row_data is not None
+    cursor = connection.execute("SHOW TABLES LIKE ?", (table,))
     return cursor.fetchone() is not None
 
 
-def _columnas_tabla(conexion, tabla):
-    if obtener_motor() == "sqlite":
-        return {fila["name"] for fila in conexion.execute(f"PRAGMA table_info({tabla})").fetchall()}
-    cursor = conexion.execute(f"SHOW COLUMNS FROM {tabla}")
-    filas = cursor.fetchall()
-    return {fila[0] for fila in filas}
+def _get_table_columns(connection, table):
+    if get_database_backend() == "sqlite":
+        return {row_data["name"] for row_data in connection.execute(f"PRAGMA table_info({table})").fetchall()}
+    cursor = connection.execute(f"SHOW COLUMNS FROM {table}")
+    rows = cursor.fetchall()
+    return {row_data[0] for row_data in rows}
 
 
-def _migrar_columnas_anteriores(conexion):
-    """Agrega columnas nuevas a instalaciones creadas con el esquema anterior."""
-    backend = obtener_motor()
-    migraciones = {
+def _migrate_legacy_columns(connection):
+    """Adds new columns to installations created with the previous schema."""
+    backend = get_database_backend()
+    migrations = {
         "CUSTOMERS": ("role", "TEXT NOT NULL DEFAULT 'customer'" if backend == "sqlite" else "VARCHAR(20) NOT NULL DEFAULT 'customer'"),
         "RESERVATIONS": ("departure_id", "INTEGER" if backend == "sqlite" else "INT NULL"),
     }
-    for tabla, (columna, tipo) in migraciones.items():
-        if _existe_tabla(conexion, tabla) and columna not in _columnas_tabla(conexion, tabla):
-            conexion.execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {tipo}")
+    for table, (column, data_type) in migrations.items():
+        if _table_exists(connection, table) and column not in _get_table_columns(connection, table):
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {data_type}")
 
 
-def crear_base_y_tablas():
-    motor = obtener_motor()
-    if motor == "mysql":
+def create_database_and_tables():
+    backend = get_database_backend()
+    if backend == "mysql":
         _crear_base_mysql()
         schema_path = PROJECT_ROOT / "viajes_aventura_mysql.sql"
     else:
@@ -68,17 +68,17 @@ def crear_base_y_tablas():
     if not schema_path.is_file():
         raise FileNotFoundError(f"No se encontró el esquema: {schema_path}")
 
-    conexion = abrir_conexion()
+    connection = open_connection()
     try:
-        _migrar_columnas_anteriores(conexion)
+        _migrate_legacy_columns(connection)
         script = schema_path.read_text(encoding="utf-8")
-        for sentencia in (parte.strip() for parte in script.split(";") if parte.strip()):
-            conexion.execute(sentencia)
-        if motor == "sqlite":
-            conexion.execute("CREATE INDEX IF NOT EXISTS idx_reservations_departure ON RESERVATIONS(departure_id)")
-        conexion.commit()
+        for statement in (part.strip() for part in script.split(";") if part.strip()):
+            connection.execute(statement)
+        if backend == "sqlite":
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_reservations_departure ON RESERVATIONS(departure_id)")
+        connection.commit()
     except Exception:
-        conexion.rollback()
+        connection.rollback()
         raise
     finally:
-        conexion.close()
+        connection.close()

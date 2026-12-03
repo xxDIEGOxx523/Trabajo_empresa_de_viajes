@@ -78,13 +78,13 @@ class TerminalInterface:
         email = input("Correo electrónico: ")
         phone = input("Teléfono: ")
         password = getpass("Contraseña (mínimo 8 caracteres): ")
-        user = self.gestion_autenticacion.registrar_cliente(name, email, phone, password)
+        user = self.gestion_autenticacion.register_customer(name, email, phone, password)
         print(f"Cuenta creada correctamente para {user['full_name']}. Ya puede iniciar sesión.")
 
     def _iniciar_sesion(self):
         email = input("Correo: ")
         password = getpass("Contraseña: ")
-        user = self.gestion_autenticacion.iniciar_sesion(email, password)
+        user = self.gestion_autenticacion.login(email, password)
         print(f"Bienvenido/a, {user['full_name']} ({user['role']}).")
         if user["role"] == "admin":
             self._menu_administrador(user)
@@ -109,12 +109,12 @@ class TerminalInterface:
                 print("Sesión cerrada.")
                 return
             acciones = {
-                "1": lambda: self._mostrar_registros("DESTINOS", self.gestion_destinos.listar_destinos(usuario)),
+                "1": lambda: self._mostrar_registros("DESTINOS", self.gestion_destinos.list_destinations(usuario)),
                 "2": lambda: self._crear_destino(usuario),
                 "3": lambda: self._modificar_destino(usuario),
                 "4": lambda: self._eliminar_destino(usuario),
                 "5": lambda: self._crear_paquete(usuario),
-                "6": lambda: self._mostrar_registros("SALIDAS DISPONIBLES", self.gestion_paquetes.listar_oferta(usuario)),
+                "6": lambda: self._mostrar_registros("SALIDAS DISPONIBLES", self.gestion_paquetes.get_offers(usuario)),
                 "7": lambda: self._consultar_reservas(usuario),
                 "8": lambda: self._registrar_etapa(usuario),
                 "9": lambda: self._actualizar_etapa(usuario),
@@ -131,7 +131,7 @@ class TerminalInterface:
         city = input("Ciudad: ")
         description = input("Descripción: ")
         cost = self._float("Costo base por persona: ")
-        destination_id = self.gestion_destinos.crear_destino(usuario, name, country, city, description, cost)
+        destination_id = self.gestion_destinos.create_destination(usuario, name, country, city, description, cost)
         print(f"Destino registrado con ID {destination_id}.")
 
     def _modificar_destino(self, usuario):
@@ -141,16 +141,16 @@ class TerminalInterface:
         city = input("Ciudad: ")
         description = input("Descripción: ")
         cost = self._float("Costo base: ")
-        self.gestion_destinos.actualizar_destino(usuario, destination_id, name, country, city, description, cost)
+        self.gestion_destinos.update_destination(usuario, destination_id, name, country, city, description, cost)
         print("Destino actualizado.")
 
     def _eliminar_destino(self, usuario):
         destination_id = self._int("ID del destino que desea desactivar: ")
-        self.gestion_destinos.eliminar_destino(usuario, destination_id)
+        self.gestion_destinos.delete_destination(usuario, destination_id)
         print("Destino desactivado. Se conservan los registros históricos.")
 
     def _crear_paquete(self, usuario):
-        self._mostrar_registros("DESTINOS ACTIVOS", self.gestion_destinos.listar_destinos(usuario))
+        self._mostrar_registros("DESTINOS ACTIVOS", self.gestion_destinos.list_destinations(usuario))
         name = input("Nombre del paquete: ")
         description = input("Descripción: ")
         ids = input("IDs de destinos separados por coma (ej. 1,3): ")
@@ -159,7 +159,7 @@ class TerminalInterface:
         end = input("Fecha de regreso (AAAA-MM-DD): ").strip()
         cost = self._float("Costo por pasajero (CLP): ", minimo=0.01)
         capacity = self._int("Capacidad máxima de la salida: ")
-        result = self.gestion_paquetes.crear_paquete(
+        result = self.gestion_paquetes.create_package(
             usuario, name, description, destination_ids, start, end, cost, capacity
         )
         print(f"Paquete creado. ID paquete: {result['package_id']} | ID salida: {result['departure_id']}.")
@@ -171,14 +171,14 @@ class TerminalInterface:
         status = input("Estado confirmed/cancelled/completed (Enter = todos): ").strip() or None
         if package_id:
             package_id = int(package_id)
-        reservas = self.gestion_reservas.listar_reservas_admin(usuario, package_id, date_from, date_to, status)
+        reservas = self.gestion_reservas.get_admin_reservations(usuario, package_id, date_from, date_to, status)
         self._mostrar_registros("RESERVAS Y PASAJEROS POR PAQUETE / PERÍODO / ESTADO", reservas)
         for reserva in reservas:
             print(f"  Pasajeros reserva #{reserva['reservation_id']}: "
                   f"{', '.join(p['full_name'] for p in reserva['passengers'])}")
 
     def _seleccionar_salida(self, usuario):
-        salidas = self.gestion_reservas.listar_salidas_admin(usuario)
+        salidas = self.gestion_reservas.get_admin_departures(usuario)
         self._mostrar_registros("TODAS LAS SALIDAS PROGRAMADAS", salidas)
         return salidas
 
@@ -188,18 +188,18 @@ class TerminalInterface:
         name = input("Nombre de la etapa: ")
         description = input("Descripción / observación: ")
         status = input("Estado (pending/in_progress/completed): ").strip()
-        stage_id = self.gestion_reservas.registrar_etapa(usuario, departure_id, name, description, status)
+        stage_id = self.gestion_reservas.create_stage(usuario, departure_id, name, description, status)
         print(f"Etapa registrada con ID {stage_id}; se guardó fecha y responsable.")
 
     def _actualizar_etapa(self, usuario):
         self._seleccionar_salida(usuario)
         departure_id = self._int("ID de la salida: ")
-        stages = self.trip_stage_dao.etapas_de_salida(departure_id)
+        stages = self.trip_stage_dao.get_departure_stages(departure_id)
         self._mostrar_registros("ETAPAS REGISTRADAS", stages)
         stage_id = self._int("ID de la etapa que actualizará: ")
         status = input("Nuevo estado (pending/in_progress/completed): ").strip()
         description = input("Nueva observación: ")
-        self.gestion_reservas.actualizar_etapa(usuario, stage_id, status, description)
+        self.gestion_reservas.update_stage(usuario, stage_id, status, description)
         print("Etapa actualizada. El cambio quedó registrado en el historial.")
 
     def _menu_cliente(self, usuario):
@@ -214,7 +214,7 @@ class TerminalInterface:
                 print("Sesión cerrada.")
                 return
             if opcion == "1":
-                self._mostrar_registros("OFERTA DISPONIBLE", self.gestion_paquetes.listar_oferta(usuario))
+                self._mostrar_registros("OFERTA DISPONIBLE", self.gestion_paquetes.get_offers(usuario))
             elif opcion == "2":
                 self._ejecutar_accion(lambda: self._reservar(usuario))
             elif opcion == "3":
@@ -223,17 +223,17 @@ class TerminalInterface:
                 print("Opción no válida. Intente nuevamente.")
 
     def _reservar(self, usuario):
-        salidas = self.gestion_paquetes.listar_oferta(usuario)
+        salidas = self.gestion_paquetes.get_offers(usuario)
         self._mostrar_registros("OFERTA DISPONIBLE", salidas)
         departure_id = self._int("ID de salida que desea reservar: ")
         count = self._int("Cantidad de pasajeros: ")
         names = [input(f"Nombre completo del pasajero {i}: ").strip() for i in range(1, count + 1)]
-        result = self.gestion_reservas.reservar(usuario, departure_id, names)
+        result = self.gestion_reservas.create_reservation(usuario, departure_id, names)
         print(f"Reserva #{result['reservation_id']} confirmada para {result['number_of_people']} pasajero(s).")
         print(f"Total: ${result['total_price']:,.0f} CLP")
 
     def _mostrar_historial(self, usuario):
-        reservas = self.gestion_reservas.historial_cliente(usuario)
+        reservas = self.gestion_reservas.get_customer_history(usuario)
         if not reservas:
             print("Todavía no tiene reservas.")
             return

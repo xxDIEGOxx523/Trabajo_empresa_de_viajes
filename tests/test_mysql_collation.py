@@ -12,7 +12,7 @@ class MySQLCollationTests(unittest.TestCase):
         connector = MagicMock()
         connector_factory.return_value = connector
 
-        conexion.abrir_conexion_servidor()
+        conexion.open_server_connection()
 
         self.assertEqual(
             connector.connect.call_args.kwargs["collation"],
@@ -25,7 +25,7 @@ class MySQLCollationTests(unittest.TestCase):
         connector = MagicMock()
         connector_factory.return_value = connector
 
-        conexion.abrir_conexion()
+        conexion.open_connection()
 
         self.assertEqual(
             connector.connect.call_args.kwargs["collation"],

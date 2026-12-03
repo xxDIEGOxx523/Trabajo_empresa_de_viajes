@@ -1,1 +1,1 @@
-"""Capa dominio del sistema Viajes Aventura."""
+"""Domain layer of the Viajes Aventura system."""

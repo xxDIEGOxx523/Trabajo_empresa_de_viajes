@@ -1,28 +1,28 @@
-"""Punto de entrada principal del sistema Viajes Aventura."""
-from semilla import cargar_semilla, imprimir_resumen
-from src.persistencia.conexion import obtener_motor
+"""Main entry point for the Viajes Aventura system."""
+from semilla import load_seed, print_summary
+from src.persistencia.conexion import get_database_backend
 from src.persistencia.dao_factory import DAOFactory
-from src.servicios.gestion_autenticacion import GestionAutenticacion
-from src.servicios.gestion_destinos import GestionDestinos
-from src.servicios.gestion_paquetes import GestionPaquetes
-from src.servicios.gestion_reservas import GestionReservas
+from src.servicios.gestion_autenticacion import AuthenticationService
+from src.servicios.gestion_destinos import DestinationService
+from src.servicios.gestion_paquetes import PackageService
+from src.servicios.gestion_reservas import ReservationService
 from src.ux.interfaz import TerminalInterface
 
 
 def main():
     try:
-        print(f"Preparando base de datos ({obtener_motor().upper()})...")
-        resumen = cargar_semilla()
-        imprimir_resumen(resumen)
+        print(f"Preparando base de datos ({get_database_backend().upper()})...")
+        summary = load_seed()
+        print_summary(summary)
         factory = DAOFactory()
         app = TerminalInterface(
-            GestionAutenticacion(factory.get_customer_dao()),
-            GestionDestinos(factory.get_destination_dao()),
-            GestionPaquetes(
+            AuthenticationService(factory.get_customer_dao()),
+            DestinationService(factory.get_destination_dao()),
+            PackageService(
                 factory.get_package_dao(), factory.get_destination_dao(),
                 factory.get_package_destination_dao(), factory.get_departure_dao(),
             ),
-            GestionReservas(
+            ReservationService(
                 factory.get_reservation_dao(), factory.get_departure_dao(),
                 factory.get_passenger_dao(), factory.get_trip_stage_dao(),
             ),

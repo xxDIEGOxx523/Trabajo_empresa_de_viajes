@@ -1,1 +1,1 @@
-"""Paquete principal de Viajes Aventura."""
+"""Main Viajes Aventura package."""

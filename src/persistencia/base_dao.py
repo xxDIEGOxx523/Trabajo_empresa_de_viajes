@@ -1,78 +1,78 @@
-"""Operaciones SQL comunes para los DAO del proyecto."""
-from .conexion import abrir_conexion, obtener_motor
+
+from .conexion import open_connection, get_database_backend
 from .interfaces_dao import IBaseDAO
 
 
-def filas_a_diccionarios(cursor, filas):
-    columnas = [columna[0] for columna in (cursor.description or [])]
-    resultado = []
-    for fila in filas:
-        if hasattr(fila, "keys"):
-            resultado.append(dict(fila))
+def rows_to_dicts(cursor, rows):
+    columns = [column[0] for column in (cursor.description or [])]
+    result = []
+    for row_data in rows:
+        if hasattr(row_data, "keys"):
+            result.append(dict(row_data))
         else:
-            resultado.append(dict(zip(columnas, fila)))
-    return resultado
+            result.append(dict(zip(columns, row_data)))
+    return result
 
 
 class BaseDAO(IBaseDAO):
     TABLE = ""
     COLUMNS = ()
 
-    def insertar_lote(self, registros):
-        if not registros:
+    def insert_many(self, records):
+        if not records:
             return 0
-        prefijo = "INSERT OR IGNORE" if obtener_motor() == "sqlite" else "INSERT IGNORE"
-        columnas = ", ".join(self.COLUMNS)
+        prefix = "INSERT OR IGNORE" if get_database_backend() == "sqlite" else "INSERT IGNORE"
+        columns = ", ".join(self.COLUMNS)
         placeholders = ", ".join("?" for _ in self.COLUMNS)
-        sql = f"{prefijo} INTO {self.TABLE} ({columnas}) VALUES ({placeholders})"
-        conexion = abrir_conexion()
+        sql = f"{prefix} INTO {self.TABLE} ({columns}) VALUES ({placeholders})"
+        connection = open_connection()
         try:
-            cursor = conexion.executemany(sql, registros)
-            conexion.commit()
+            cursor = connection.executemany(sql, records)
+            connection.commit()
             return cursor.rowcount
         except Exception:
-            conexion.rollback()
+            connection.rollback()
             raise
         finally:
-            conexion.close()
+            connection.close()
 
-    def obtener_todos(self):
-        return self.consultar(f"SELECT * FROM {self.TABLE} ORDER BY 1")
+    def get_all(self):
+        return self.query(f"SELECT * FROM {self.TABLE} ORDER BY 1")
 
-    def consultar(self, sql, params=()):
-        conexion = abrir_conexion()
+    def query(self, sql, params=()):
+        connection = open_connection()
         try:
-            cursor = conexion.execute(sql, params)
-            return filas_a_diccionarios(cursor, cursor.fetchall())
+            cursor = connection.execute(sql, params)
+            return rows_to_dicts(cursor, cursor.fetchall())
         finally:
-            conexion.close()
+            connection.close()
 
-    def consultar_uno(self, sql, params=()):
-        conexion = abrir_conexion()
+    def query_one(self, sql, params=()):
+        connection = open_connection()
         try:
-            cursor = conexion.execute(sql, params)
-            fila = cursor.fetchone()
-            if fila is None:
+            cursor = connection.execute(sql, params)
+            row_data = cursor.fetchone()
+            if row_data is None:
                 return None
-            return filas_a_diccionarios(cursor, [fila])[0]
+            return rows_to_dicts(cursor, [row_data])[0]
         finally:
-            conexion.close()
+            connection.close()
 
-    def ejecutar(self, sql, params=()):
-        conexion = abrir_conexion()
+    def execute_query(self, sql, params=()):
+        connection = open_connection()
         try:
-            cursor = conexion.execute(sql, params)
-            conexion.commit()
+            cursor = connection.execute(sql, params)
+            connection.commit()
             return cursor.lastrowid, cursor.rowcount
         except Exception:
-            conexion.rollback()
+            connection.rollback()
             raise
         finally:
-            conexion.close()
+            connection.close()
 
-    def contar(self):
-        conexion = abrir_conexion()
+    def count(self):
+        connection = open_connection()
         try:
-            return conexion.execute(f"SELECT COUNT(*) FROM {self.TABLE}").fetchone()[0]
+            return connection.execute(f"SELECT COUNT(*) FROM {self.TABLE}").fetchone()[0]
         finally:
-            conexion.close()
+            connection.close()

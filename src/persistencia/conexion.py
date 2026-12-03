@@ -1,4 +1,4 @@
-"""Configuración y conexiones para SQLite o MySQL."""
+
 from __future__ import annotations
 
 import os
@@ -15,16 +15,16 @@ except ImportError:
     pass
 
 
-def obtener_motor() -> str:
-    motor = os.getenv("DB_BACKEND", "sqlite").strip().lower()
-    if motor not in {"sqlite", "mysql"}:
+def get_database_backend() -> str:
+    backend = os.getenv("DB_BACKEND", "sqlite").strip().lower()
+    if backend not in {"sqlite", "mysql"}:
         raise ValueError("DB_BACKEND debe ser 'sqlite' o 'mysql'.")
-    return motor
+    return backend
 
 
-def obtener_configuracion() -> dict:
+def get_database_config() -> dict:
     return {
-        "backend": obtener_motor(),
+        "backend": get_database_backend(),
         "path": os.getenv("DB_PATH", "./data/viajes_aventura.db"),
         "host": os.getenv("DB_HOST", "localhost"),
         "port": int(os.getenv("DB_PORT", "3307")),
@@ -45,7 +45,7 @@ def _mysql_connector():
 
 
 class MySQLConnectionAdapter:
-    """Expone placeholders '?' para compartir consultas con SQLite."""
+    """Exposes '?' placeholders to share queries with SQLite."""
     def __init__(self, connection):
         self.connection = connection
 
@@ -76,9 +76,9 @@ class MySQLConnectionAdapter:
         self.connection.close()
 
 
-def abrir_conexion_servidor():
-    """Conecta al servidor MySQL sin seleccionar una base de datos."""
-    config = obtener_configuracion()
+def open_server_connection():
+    """Connects to the MySQL server without selecting a database."""
+    config = get_database_config()
     if config["backend"] != "mysql":
         raise RuntimeError("La conexión al servidor solo está disponible para MySQL.")
     connector = _mysql_connector()
@@ -89,8 +89,8 @@ def abrir_conexion_servidor():
     )
 
 
-def abrir_conexion():
-    config = obtener_configuracion()
+def open_connection():
+    config = get_database_config()
     if config["backend"] == "sqlite":
         configured_path = config["path"]
         path = Path(configured_path)
@@ -111,5 +111,5 @@ def abrir_conexion():
     ))
 
 
-def es_nombre_bd_valido(nombre: str) -> bool:
-    return bool(re.fullmatch(r"[A-Za-z0-9_]+", nombre or ""))
+def is_valid_database_name(name: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_]+", name or ""))

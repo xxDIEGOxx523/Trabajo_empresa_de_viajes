@@ -1,4 +1,4 @@
-"""DAO del estado actual y del historial auditable de etapas."""
+
 from .base_dao import BaseDAO
 
 
@@ -6,94 +6,94 @@ class TripStageDAO(BaseDAO):
     TABLE = "TRIP_STAGES"
     COLUMNS = ('id', 'departure_id', 'stage_name', 'description', 'status', 'updated_at', 'updated_by')
 
-    def etapas_de_salida(self, departure_id):
-        return self.consultar(
+    def get_departure_stages(self, departure_id):
+        return self.query(
             "SELECT s.*,u.full_name AS responsible_name FROM TRIP_STAGES s "
             "JOIN CUSTOMERS u ON u.id=s.updated_by WHERE s.departure_id=? ORDER BY s.id",
             (departure_id,),
         )
 
-    def agregar_etapa(self, departure_id, stage_name, description, status, user_id):
-        from .conexion import abrir_conexion, obtener_motor
-        conexion = abrir_conexion()
+    def add_stage(self, departure_id, stage_name, description, status, user_id):
+        from .conexion import open_connection, get_database_backend
+        connection = open_connection()
         try:
-            if obtener_motor() == "sqlite":
-                conexion.execute("BEGIN")
+            if get_database_backend() == "sqlite":
+                connection.execute("BEGIN")
             else:
-                conexion.begin()
-            cursor = conexion.execute(
+                connection.begin()
+            cursor = connection.execute(
                 "INSERT INTO TRIP_STAGES (departure_id,stage_name,description,status,updated_at,updated_by) "
                 "VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)",
                 (departure_id, stage_name, description, status, user_id),
             )
             stage_id = cursor.lastrowid
-            conexion.execute(
+            connection.execute(
                 "INSERT INTO TRIP_STAGE_HISTORY (trip_stage_id,status,description,changed_at,changed_by) "
                 "VALUES (?,?,?,CURRENT_TIMESTAMP,?)", (stage_id, status, description, user_id)
             )
-            conexion.commit()
+            connection.commit()
             return stage_id
         except Exception:
-            conexion.rollback()
+            connection.rollback()
             raise
         finally:
-            conexion.close()
+            connection.close()
 
-    def actualizar_etapa(self, stage_id, status, description, user_id):
-        from .conexion import abrir_conexion, obtener_motor
-        conexion = abrir_conexion()
+    def update_stage(self, stage_id, status, description, user_id):
+        from .conexion import open_connection, get_database_backend
+        connection = open_connection()
         try:
-            if obtener_motor() == "sqlite":
-                conexion.execute("BEGIN")
+            if get_database_backend() == "sqlite":
+                connection.execute("BEGIN")
             else:
-                conexion.begin()
-            cursor = conexion.execute(
+                connection.begin()
+            cursor = connection.execute(
                 "UPDATE TRIP_STAGES SET status=?,description=?,updated_at=CURRENT_TIMESTAMP,updated_by=? WHERE id=?",
                 (status, description, user_id, stage_id),
             )
             if cursor.rowcount:
-                conexion.execute(
+                connection.execute(
                     "INSERT INTO TRIP_STAGE_HISTORY (trip_stage_id,status,description,changed_at,changed_by) "
                     "VALUES (?,?,?,CURRENT_TIMESTAMP,?)", (stage_id, status, description, user_id)
                 )
-            conexion.commit()
+            connection.commit()
             return cursor.rowcount
         except Exception:
-            conexion.rollback()
+            connection.rollback()
             raise
         finally:
-            conexion.close()
+            connection.close()
 
-    def ejecutar_lote_historial(self, registros):
-        if not registros:
+    def insert_stage_history_batch(self, records):
+        if not records:
             return 0
-        from .conexion import abrir_conexion, obtener_motor
-        conexion = abrir_conexion()
-        prefix = "INSERT OR IGNORE" if obtener_motor() == "sqlite" else "INSERT IGNORE"
+        from .conexion import open_connection, get_database_backend
+        connection = open_connection()
+        prefix = "INSERT OR IGNORE" if get_database_backend() == "sqlite" else "INSERT IGNORE"
         try:
-            cursor = conexion.executemany(
+            cursor = connection.executemany(
                 f"{prefix} INTO TRIP_STAGE_HISTORY (id,trip_stage_id,status,description,changed_at,changed_by) "
-                "VALUES (?,?,?,?,?,?)", registros
+                "VALUES (?,?,?,?,?,?)", records
             )
-            conexion.commit()
+            connection.commit()
             return cursor.rowcount
         except Exception:
-            conexion.rollback()
+            connection.rollback()
             raise
         finally:
-            conexion.close()
+            connection.close()
 
-    def contar_historial(self):
-        return self.consultar_uno("SELECT COUNT(*) AS total FROM TRIP_STAGE_HISTORY")["total"]
+    def count_history(self):
+        return self.query_one("SELECT COUNT(*) AS total FROM TRIP_STAGE_HISTORY")["total"]
 
-    def registrar_historial(self, stage_id, status, description, user_id):
-        self.ejecutar(
+    def record_history(self, stage_id, status, description, user_id):
+        self.execute_query(
             "INSERT INTO TRIP_STAGE_HISTORY (trip_stage_id,status,description,changed_at,changed_by) "
             "VALUES (?,?,?,CURRENT_TIMESTAMP,?)", (stage_id, status, description, user_id)
         )
 
-    def historial_etapa(self, stage_id):
-        return self.consultar(
+    def get_stage_history(self, stage_id):
+        return self.query(
             "SELECT h.status,h.description,h.changed_at,u.full_name AS responsible_name "
             "FROM TRIP_STAGE_HISTORY h JOIN CUSTOMERS u ON u.id=h.changed_by "
             "WHERE h.trip_stage_id=? ORDER BY h.id", (stage_id,)

@@ -1,4 +1,4 @@
-"""Pruebas de persistencia e idempotencia de la semilla."""
+"""Seed persistence and idempotency tests."""
 import os
 import tempfile
 import unittest
@@ -25,17 +25,17 @@ class SeedSQLiteTest(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_seed_is_idempotent(self):
-        from semilla import cargar_semilla
-        first = cargar_semilla()
-        second = cargar_semilla()
+        from semilla import load_seed
+        first = load_seed()
+        second = load_seed()
         expected = {
             "CUSTOMERS": 11, "DESTINATIONS": 10, "PACKAGES": 10,
             "PACKAGE_DESTINATIONS": 20, "DEPARTURES": 10,
             "RESERVATIONS": 10, "RESERVATION_PASSENGERS": 26,
             "TRIP_STAGES": 30, "TRIP_STAGE_HISTORY": 30,
         }
-        self.assertEqual(first["totales"], expected)
-        self.assertEqual(second["totales"], expected)
+        self.assertEqual(first["totals"], expected)
+        self.assertEqual(second["totals"], expected)
 
 
 if __name__ == "__main__":

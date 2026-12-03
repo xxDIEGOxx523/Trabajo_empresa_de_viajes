@@ -1,4 +1,4 @@
-"""DAO de paquetes turísticos."""
+
 from .base_dao import BaseDAO
 
 
@@ -6,50 +6,50 @@ class PackageDAO(BaseDAO):
     TABLE = "PACKAGES"
     COLUMNS = ('id', 'name', 'description', 'start_date', 'end_date', 'total_cost', 'max_capacity', 'status')
 
-    def crear(self, name, description, start_date, end_date, total_cost, max_capacity):
-        return self.ejecutar(
+    def create(self, name, description, start_date, end_date, total_cost, max_capacity):
+        return self.execute_query(
             "INSERT INTO PACKAGES (name,description,start_date,end_date,total_cost,max_capacity,status) "
             "VALUES (?,?,?,?,?,?, 'available')",
             (name, description, start_date, end_date, total_cost, max_capacity),
         )[0]
 
 
-    def crear_completo(self, name, description, departure_date, return_date, total_cost, capacity, destination_ids):
-        from .conexion import abrir_conexion, obtener_motor
-        conexion = abrir_conexion()
+    def create_complete(self, name, description, departure_date, return_date, total_cost, capacity, destination_ids):
+        from .conexion import open_connection, get_database_backend
+        connection = open_connection()
         try:
-            if obtener_motor() == "sqlite":
-                conexion.execute("BEGIN")
+            if get_database_backend() == "sqlite":
+                connection.execute("BEGIN")
             else:
-                conexion.begin()
-            cursor = conexion.execute(
+                connection.begin()
+            cursor = connection.execute(
                 "INSERT INTO PACKAGES (name,description,start_date,end_date,total_cost,max_capacity,status) "
                 "VALUES (?,?,?,?,?,?, 'available')",
                 (name, description, departure_date, return_date, total_cost, capacity),
             )
             package_id = cursor.lastrowid
-            relaciones = [(package_id, destination_id, order)
+            links = [(package_id, destination_id, order)
                           for order, destination_id in enumerate(destination_ids, 1)]
-            conexion.executemany(
+            connection.executemany(
                 "INSERT INTO PACKAGE_DESTINATIONS (package_id,destination_id,display_order) VALUES (?,?,?)",
-                relaciones,
+                links,
             )
-            cursor = conexion.execute(
+            cursor = connection.execute(
                 "INSERT INTO DEPARTURES (package_id,departure_date,return_date,capacity,reserved_count,status) "
                 "VALUES (?,?,?, ?,0,'available')",
                 (package_id, departure_date, return_date, capacity),
             )
             departure_id = cursor.lastrowid
-            conexion.commit()
+            connection.commit()
             return {"package_id": package_id, "departure_id": departure_id}
         except Exception:
-            conexion.rollback()
+            connection.rollback()
             raise
         finally:
-            conexion.close()
+            connection.close()
 
-    def listar_oferta(self):
-        return self.consultar(
+    def get_offers(self):
+        return self.query(
             "SELECT p.id AS package_id,p.name,p.description,p.total_cost,p.status, "
             "d.id AS departure_id,d.departure_date,d.return_date,d.capacity,d.reserved_count, "
             "(d.capacity-d.reserved_count) AS available_cupos "
@@ -58,24 +58,24 @@ class PackageDAO(BaseDAO):
             "ORDER BY d.departure_date,p.name"
         )
 
-    def agregar_destinos(self, package_id, destination_ids):
-        registros = [(package_id, destination_id, order) for order, destination_id in enumerate(destination_ids, 1)]
-        if registros:
-            return self.ejecutar_lote_relaciones(registros)
+    def add_destinations(self, package_id, destination_ids):
+        records = [(package_id, destination_id, order) for order, destination_id in enumerate(destination_ids, 1)]
+        if records:
+            return self.insert_destination_links_batch(records)
         return 0
 
-    def ejecutar_lote_relaciones(self, registros):
-        from .conexion import abrir_conexion
-        conexion = abrir_conexion()
+    def insert_destination_links_batch(self, records):
+        from .conexion import open_connection
+        connection = open_connection()
         try:
-            cursor = conexion.executemany(
+            cursor = connection.executemany(
                 "INSERT INTO PACKAGE_DESTINATIONS (package_id,destination_id,display_order) VALUES (?,?,?)",
-                registros,
+                records,
             )
-            conexion.commit()
+            connection.commit()
             return cursor.rowcount
         except Exception:
-            conexion.rollback()
+            connection.rollback()
             raise
         finally:
-            conexion.close()
+            connection.close()

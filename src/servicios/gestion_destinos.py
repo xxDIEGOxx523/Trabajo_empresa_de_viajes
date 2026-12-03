@@ -1,17 +1,17 @@
-"""Casos de uso administrativos para destinos."""
-from .seguridad import exigir_rol, exigir_autenticado
+
+from .seguridad import require_role, require_authenticated
 
 
-class GestionDestinos:
+class DestinationService:
     def __init__(self, destination_dao):
         self.destination_dao = destination_dao
 
-    def listar_destinos(self, usuario=None):
-        exigir_autenticado(usuario)
-        return self.destination_dao.activos()
+    def list_destinations(self, user=None):
+        require_authenticated(user)
+        return self.destination_dao.get_active()
 
-    def crear_destino(self, usuario, name, country, city, description, base_cost):
-        exigir_rol(usuario, "admin")
+    def create_destination(self, user, name, country, city, description, base_cost):
+        require_role(user, "admin")
         if not all(str(v).strip() for v in (name, country, city)):
             raise ValueError("Nombre, país y ciudad son obligatorios.")
         try:
@@ -20,20 +20,20 @@ class GestionDestinos:
             raise ValueError("El costo debe ser un número válido.")
         if base_cost < 0:
             raise ValueError("El costo no puede ser negativo.")
-        return self.destination_dao.crear(name.strip(), country.strip(), city.strip(), (description or "").strip(), base_cost)
+        return self.destination_dao.create(name.strip(), country.strip(), city.strip(), (description or "").strip(), base_cost)
 
-    def actualizar_destino(self, usuario, destination_id, name, country, city, description, base_cost):
-        exigir_rol(usuario, "admin")
-        if not self.destination_dao.buscar(destination_id):
+    def update_destination(self, user, destination_id, name, country, city, description, base_cost):
+        require_role(user, "admin")
+        if not self.destination_dao.find_by_id(destination_id):
             raise ValueError("No existe un destino activo con ese identificador.")
         if not all(str(v).strip() for v in (name, country, city)):
             raise ValueError("Nombre, país y ciudad son obligatorios.")
         if float(base_cost) < 0:
             raise ValueError("El costo no puede ser negativo.")
-        self.destination_dao.actualizar(destination_id, name.strip(), country.strip(), city.strip(), description, float(base_cost))
+        self.destination_dao.update(destination_id, name.strip(), country.strip(), city.strip(), description, float(base_cost))
 
-    def eliminar_destino(self, usuario, destination_id):
-        exigir_rol(usuario, "admin")
-        if not self.destination_dao.buscar(destination_id):
+    def delete_destination(self, user, destination_id):
+        require_role(user, "admin")
+        if not self.destination_dao.find_by_id(destination_id):
             raise ValueError("No existe un destino activo con ese identificador.")
-        self.destination_dao.desactivar(destination_id)
+        self.destination_dao.deactivate(destination_id)
